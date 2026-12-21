@@ -4,6 +4,8 @@ from youtube_transcript_api import YouTubeTranscriptApi, TranscriptsDisabled
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_chroma import Chroma
 from langchain_core.prompts import PromptTemplate
+from langchain_core.output_parsers import StrOutputParser
+from langchain_core.runnables import RunnableLambda, RunnableParallel,RunnablePassthrough
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -55,15 +57,13 @@ vector_store = Chroma.from_texts(
 
 query = input("Enter your question :")
 
+def format_context(retrieved_doc):
+    context_text = "\n\n".join(doc.page_content for doc in retrieved_doc)
+    return context_text
+
 retriever =  vector_store.as_retriever(
     search_type = "similar",
     search_kwargs = {"k":2})
-
-results = retriever.invoke(query)
-
-context_text = "\n\n".join(doc.page_content for doc in results)
-
-#print(results)
 
 prompt = PromptTemplate(
     template="""
@@ -76,11 +76,16 @@ prompt = PromptTemplate(
 input_variables=['context', 'query']
 )
 
-final_prompt = prompt.invoke(
-    {"context":context_text, "query":query}
+parallel_chain = RunnableParallel({
+        'context': retriever | RunnableLambda(format_context),
+        'query': RunnablePassthrough()
+    }
 )
 
-response = llm.invoke(final_prompt)
+parser = StrOutputParser()
 
-print("----------------------------")
-print(response.content)
+chain = parallel_chain | prompt | llm | parser
+
+print(chain.invoke(query))
+
+
