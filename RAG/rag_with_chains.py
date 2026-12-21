@@ -40,7 +40,7 @@ splitter = RecursiveCharacterTextSplitter(
 )
 
 chunks = splitter.split_text(transcript)
-print(len(chunks))
+#print(len(chunks))
 
 embeddings = OpenAIEmbeddings(
     model="openai/text-embedding-3-small",
@@ -57,14 +57,6 @@ vector_store = Chroma.from_texts(
 
 query = input("Enter your question :")
 
-def format_context(retrieved_doc):
-    context_text = "\n\n".join(doc.page_content for doc in retrieved_doc)
-    return context_text
-
-retriever =  vector_store.as_retriever(
-    search_type = "similar",
-    search_kwargs = {"k":2})
-
 prompt = PromptTemplate(
     template="""
     you are a helpful assistant.
@@ -75,6 +67,14 @@ prompt = PromptTemplate(
 """,
 input_variables=['context', 'query']
 )
+
+def format_context(retrieved_doc):
+    context_text = "\n\n".join(doc.page_content for doc in retrieved_doc)
+    return context_text
+
+retriever =  vector_store.as_retriever(
+    search_type = "similar",
+    search_kwargs = {"k":2})
 
 parallel_chain = RunnableParallel({
         'context': retriever | RunnableLambda(format_context),
