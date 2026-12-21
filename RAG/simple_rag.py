@@ -56,6 +56,13 @@ vector_store = Chroma.from_texts(
 query = input("Enter your question :")
 
 results =  vector_store.similarity_search(query, k=2)
+# or
+# retriever =  vector_store.as_retriever(
+#     search_type = "similar",
+#     search_kwargs = {"k":2}
+# )
+
+#results = retriever.invoke(query)
 
 context_text = "\n\n".join(doc.page_content for doc in results)
 
