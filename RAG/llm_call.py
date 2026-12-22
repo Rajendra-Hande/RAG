@@ -15,7 +15,7 @@ model = ChatOpenAI(
     api_key=os.getenv("OPENROUTER_API_KEY"),
 )
 
-response = model.invoke("who am I")
+response = model.invoke("what is the capital of india")
 
 print(response.content)
 
