@@ -69,7 +69,7 @@ input_variables=['context', 'query']
 )
 
 def format_context(retrieved_doc):
-    context_text = "\n\n".join(doc.page_content for doc in retrieved_doc)
+    context_text = "\n".join(doc.page_content for doc in retrieved_doc)
     return context_text
 
 retriever =  vector_store.as_retriever(
