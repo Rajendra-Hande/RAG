@@ -81,9 +81,8 @@ parallel_chain = RunnableParallel({
     }
 )
 
-parser = StrOutputParser()
+chain = parallel_chain | prompt | llm | StrOutputParser()
 
-chain = parallel_chain | prompt | llm | parser
 
 print(chain.invoke(query))
 
