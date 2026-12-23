@@ -72,8 +72,7 @@ def format_context(retrieved_doc):
     context_text = "\n\n".join(doc.page_content for doc in retrieved_doc)
     return context_text
 
-retriever =  vector_store.as_retriever(
-    search_type = "similar",
+retriever =  vector_store.as_retriever(    
     search_kwargs = {"k":2})
 
 parallel_chain = RunnableParallel({
