@@ -61,7 +61,7 @@ prompt = PromptTemplate(
     template="""
     you are a helpful assistant.
     Answer only from the provided transcript context.
-    if context is insufficient, just say you don't know.
+    if context is insufficient, just say I don't know.
     {context}
     question:{query}
 """,
