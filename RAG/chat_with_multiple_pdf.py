@@ -2,9 +2,10 @@ import streamlit as st
 import tempfile
 import os
 from langchain_community.document_loaders import PyPDFLoader
+from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 documents = []
-def get_pdf_text(pdf_docs):
+def get_pdf_documents(pdf_docs):
 
     all_documents = []
 
@@ -32,6 +33,14 @@ def get_pdf_text(pdf_docs):
 
     return all_documents
 
+def get_chunks(documents):
+    text = " ".join(doc.page_content for doc in documents)
+    splitter = RecursiveCharacterTextSplitter(
+        chunk_size = 500,
+        chunk_overlap = 50
+    )
+    return splitter.split_text(text)
+
 st.set_page_config(page_title="ChatBot", page_icon=":books:")
 st.header("Chat with Multiple PDFs :books:")
 input = st.text_input("Ask a question about your documents")
@@ -44,10 +53,14 @@ with st.sidebar:
         with st.spinner("Processing"):
             if pdf_docs:
 
-                documents = get_pdf_text(pdf_docs)
+                documents = get_pdf_documents(pdf_docs)
                 st.write(f"Total pages loaded: {len(documents)}")
 
-if documents:
-    for doc in documents:
-        st.write(doc.page_content)                
+                chunks = get_chunks(documents)
+
+                st.write(f"Total chunks: {len(chunks)}")
+
+
+for chunk in chunks:
+    st.write(chunk)                
             
