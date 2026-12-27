@@ -19,9 +19,7 @@ llm = ChatOpenAI(
 )
 documents = []
 def get_pdf_documents(pdf_docs):
-
     all_documents = []
-
     for pdf in pdf_docs:
         # Create a temporary PDF file
         with tempfile.NamedTemporaryFile(
@@ -35,15 +33,12 @@ def get_pdf_documents(pdf_docs):
         try:
             # Load PDF using its temporary path
             loader = PyPDFLoader(temp_file_path)
-
             documents = loader.load()
-
             all_documents.extend(documents)
 
         finally:
             # Remove temporary file
             os.remove(temp_file_path)
-
     return all_documents
 
 def get_chunks(documents):
@@ -59,64 +54,90 @@ def get_context(retrieved_doc):
 
 st.set_page_config(page_title="ChatBot", page_icon=":books:")
 st.header("Chat with Multiple PDFs :books:")
-user_question = st.text_input("Ask a question")
+
+if 'response' not in st.session_state:
+    st.session_state.response = None
+
+if "chunks" not in st.session_state:
+    st.session_state.chunks = []
+
+if "rag_chain" not in st.session_state:
+    st.session_state.rag_chain = None
+
 with st.sidebar:
     st.subheader("Your documents")
     pdf_docs = st.file_uploader(
         "Uplaod your pdf here and click on process",
-        accept_multiple_files=True)
-    if st.button("Process PDFs"):
-        with st.spinner("Processing"):
+        accept_multiple_files=True,
+        type=["pdf"]
+    )
+    if st.button("Process PDFs"):        
             if pdf_docs:
-
                 documents = get_pdf_documents(pdf_docs)
                 #st.write(f"Total pages loaded: {len(documents)}")
 
-                chunks = get_chunks(documents)
-                st.write(f"Total chunks: {len(chunks)}")
+                st.session_state.chunks = get_chunks(documents)                
+                st.write(f"Total chunks: {len(st.session_state.chunks)}")
 
-embeddings = OpenAIEmbeddings(
-                model="openai/text-embedding-3-small",
-                base_url="https://openrouter.ai/api/v1",
-                api_key=os.getenv("OPENROUTER_API_KEY"),
-                check_embedding_ctx_length=False
-)
+                if not st.session_state.chunks:
+                    st.session_state.rag_chain = None
+                    st.error("No text chunks were generated.")
+                    st.stop()
+                    
+                embeddings = OpenAIEmbeddings(
+                    model="openai/text-embedding-3-small",
+                    base_url="https://openrouter.ai/api/v1",
+                    api_key=os.getenv("OPENROUTER_API_KEY"),
+                    check_embedding_ctx_length=False
+                )  
+                
+                vector_store = Chroma.from_texts(
+                    texts= st.session_state.chunks,
+                    embedding= embeddings,
+                    collection_name="sample"
+                ) 
 
-vector_store = Chroma.from_texts(
-    texts= chunks,
-    embedding= embeddings,
-    collection_name="sample"
-)  
+                retriever = vector_store.as_retriever(
+                    search_kwargs = {"k":2}
+                )              
 
-prompt = PromptTemplate(
-    template="""
-    you are a helpful assistant.
-    Answer only from the provided transcript context.
-    if context is insufficient, just say I don't know.
-    Contect:{context}
-    Question:{query}""",
-    input_variables=['context', 'query']
-)
+                prompt = PromptTemplate(
+                    template="""
+                    you are a helpful assistant.
+                    Answer only from the provided transcript context.
+                    if context is insufficient, just say I don't know.
+                        Contect:{context}
+                    Question:{query}""",
+                    input_variables=['context', 'query']
+                )               
 
-retriever = vector_store.as_retriever(
-    search_kwargs = {"k":2}
-)
+                Parallel_chain = RunnableParallel(
+                    {
+                        'context': retriever | RunnableLambda(get_context),
+                        'query': RunnablePassthrough()
+                    }              
+                )                                
 
+                st.session_state.rag_chain = Parallel_chain | prompt | llm | StrOutputParser()
 
-Parallel_chain = RunnableParallel(
-    {
-        'context': retriever | RunnableLambda(get_context),
-        'query': RunnablePassthrough()
-    }
-)
+                st.session_state.response = None
 
-chain = Parallel_chain | prompt | llm | StrOutputParser()
-
+user_question = st.text_input("Ask a question")
 
 if user_question and user_question.strip():
-    response = chain.invoke(user_question.strip())
-    st.write(response)
+    if st.session_state.rag_chain is not None:
+        with st.spinner("Generating answer..."):
+            st.session_state.response = (
+                st.session_state.rag_chain.invoke(
+                    user_question.strip()
+                )
+            )
+    else:
+        st.warning("Please process your PDFs first.")
 
+if st.session_state.response:
+    st.write(st.session_state.response)        
+    
 
 
             
