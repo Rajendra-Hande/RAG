@@ -98,7 +98,7 @@ with st.sidebar:
                 ) 
 
                 retriever = vector_store.as_retriever(
-                    search_kwargs = {"k":2}
+                    search_kwargs = {"k":5}
                 )              
 
                 prompt = PromptTemplate(
@@ -123,8 +123,7 @@ with st.sidebar:
                 st.session_state.response = None
 
 user_question = st.text_input("Ask a question")
-
-if user_question and user_question.strip():
+if user_question:
     if st.session_state.rag_chain is not None:
         with st.spinner("Generating answer..."):
             st.session_state.response = (
